@@ -12,6 +12,7 @@ import (
 type Config struct {
 	Server ServerConfig `yaml:"server"`
 	Token  TokenConfig  `yaml:"token"`
+	Auth   AuthConfig   `yaml:"auth"`
 	// Storage StorageConfig `yaml:"storage"` // 将来の拡張用
 	// Crypto CryptoConfig `yaml:"crypto"` // 将来の拡張用
 }
@@ -30,6 +31,13 @@ type TokenConfig struct {
 	AuthCodeLifetime     time.Duration `yaml:"authCodeLifetime"`
 	// JWTSigningKeyFile string        `yaml:"jwtSigningKeyFile"` // JWT署名鍵ファイルパス
 	// JWTIssuer         string        `yaml:"jwtIssuer"`         // JWT発行者
+}
+
+// AuthConfig は認可エンドポイント関連の設定を保持します。
+type AuthConfig struct {
+	// RequirePKCE が true の場合、すべてのクライアントに PKCE (RFC 7636) を必須とします。
+	// false でも Public Client には常に PKCE が必須です。
+	RequirePKCE bool `yaml:"requirePKCE"`
 }
 
 /*

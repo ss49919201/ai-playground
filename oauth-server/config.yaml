@@ -11,6 +11,10 @@ token:
   refreshTokenLifetime: 720h    # Example: 30 days (30 * 24h)
   authCodeLifetime: 10m       # Example: 10 minutes
 
+auth:
+  # Require PKCE (RFC 7636) for every client. Public clients always require PKCE.
+  requirePKCE: false
+
 # storage: # Optional: Configuration for different storage backends
 #   type: memory # or file, database
 #   # file:
