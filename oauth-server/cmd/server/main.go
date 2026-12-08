@@ -45,6 +45,7 @@ func main() {
 	authServiceConfig := app.AuthServiceConfig{
 		AuthCodeLifetime:    cfg.Token.AuthCodeLifetime,
 		AccessTokenLifetime: cfg.Token.AccessTokenLifetime, // インプリシットフロー用
+		RequirePKCE:         cfg.Auth.RequirePKCE,
 	}
 	authService := app.NewAuthService(
 		clientRepo, userRepo, codeRepo, tokenRepo, hasher, codeIssuer, tokenIssuer, clock, authServiceConfig,

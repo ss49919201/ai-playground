@@ -31,13 +31,14 @@ func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 	// リクエストパラメータの取得
 	query := r.URL.Query()
 	req := app.AuthorizeRequest{
-		ResponseType: query.Get("response_type"),
-		ClientID:     domain.ClientID(query.Get("client_id")),
-		RedirectURI:  query.Get("redirect_uri"), // 省略される可能性あり
-		Scope:        query.Get("scope"),
-		State:        query.Get("state"),
-		UserID:       userID,
-		// TODO: PKCE パラメータ (code_challenge, code_challenge_method) の取得
+		ResponseType:        query.Get("response_type"),
+		ClientID:            domain.ClientID(query.Get("client_id")),
+		RedirectURI:         query.Get("redirect_uri"), // 省略される可能性あり
+		Scope:               query.Get("scope"),
+		State:               query.Get("state"),
+		UserID:              userID,
+		CodeChallenge:       query.Get("code_challenge"),
+		CodeChallengeMethod: query.Get("code_challenge_method"),
 	}
 
 	// 必須パラメータのチェック
@@ -133,7 +134,7 @@ func (s *Server) handleToken(w http.ResponseWriter, r *http.Request) {
 		Password:     r.PostFormValue("password"),
 		RefreshToken: r.PostFormValue("refresh_token"),
 		Scope:        r.PostFormValue("scope"),
-		// TODO: PKCE パラメータ (code_verifier) の取得
+		CodeVerifier: r.PostFormValue("code_verifier"),
 	}
 
 	// GrantType は必須

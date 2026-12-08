@@ -29,7 +29,9 @@ type AuthService struct {
 type AuthServiceConfig struct {
 	AuthCodeLifetime    time.Duration
 	AccessTokenLifetime time.Duration // インプリシットフロー用
-	// RequirePKCE bool // PKCEを必須とするかどうかのフラグなど
+	// RequirePKCE が true の場合、Confidential Client を含むすべてのクライアントに PKCE を必須とします。
+	// Public Client (シークレットなし) には設定に関わらず常に PKCE を必須とします (RFC 9700 Section 2.1.1)。
+	RequirePKCE bool
 }
 
 // NewAuthService は AuthService の新しいインスタンスを生成します。
@@ -65,9 +67,9 @@ type AuthorizeRequest struct {
 	Scope        string          // 要求スコープ (スペース区切り)
 	State        string          // CSRF対策のstateパラメータ
 	UserID       domain.UserID   // 認証済みユーザーのID (事前に認証が必要)
-	// --- PKCE (オプション) ---
-	// CodeChallenge       string
-	// CodeChallengeMethod string
+	// --- PKCE (RFC 7636, オプション) ---
+	CodeChallenge       string
+	CodeChallengeMethod string // 省略時は "plain"
 	// --- ユーザー同意情報 (オプション) ---
 	// ConsentGiven bool // ユーザーがスコープに同意したか
 	// GrantedScopes []domain.Scope // ユーザーが同意したスコープ
@@ -144,10 +146,14 @@ func (s *AuthService) Authorize(ctx context.Context, req AuthorizeRequest) (Auth
 			return s.buildErrorRedirect(validatedRedirectURI, "unauthorized_client", "クライアントは認可コードフローを許可されていません", req.State, false), nil
 		}
 
-		// TODO: PKCE チャレンジの検証 (必須の場合)
-		// if s.config.RequirePKCE && (req.CodeChallenge == "" || req.CodeChallengeMethod == "") {
-		// 	return s.buildErrorRedirect(validatedRedirectURI, "invalid_request", "PKCEコードチャレンジが必要です", req.State, false), nil
-		// }
+		// PKCE チャレンジの検証 (RFC 7636 Section 4.4.1)
+		codeChallengeMethod, err := domain.NormalizePKCEParams(req.CodeChallenge, req.CodeChallengeMethod)
+		if err != nil {
+			return s.buildErrorRedirect(validatedRedirectURI, "invalid_request", err.Error(), req.State, false), nil
+		}
+		if req.CodeChallenge == "" && (s.config.RequirePKCE || client.Secret == "") {
+			return s.buildErrorRedirect(validatedRedirectURI, "invalid_request", "PKCEコードチャレンジ (code_challenge) が必要です", req.State, false), nil
+		}
 
 		// 認可コード生成 (副作用)
 		codeValue, err := s.codeIssuer.IssueCode()
@@ -156,7 +162,7 @@ func (s *AuthService) Authorize(ctx context.Context, req AuthorizeRequest) (Auth
 			return s.buildErrorRedirect(validatedRedirectURI, "server_error", "認可コードの生成に失敗しました", req.State, false), nil
 		}
 		expiresAt := now.Add(s.config.AuthCodeLifetime)
-		authCode, err := domain.NewAuthorizationCode(codeValue, client.ID, req.UserID, validatedRedirectURI, grantedScopes, now, expiresAt /*, req.CodeChallenge, req.CodeChallengeMethod*/)
+		authCode, err := domain.NewAuthorizationCode(codeValue, client.ID, req.UserID, validatedRedirectURI, grantedScopes, now, expiresAt, req.CodeChallenge, codeChallengeMethod)
 		if err != nil {
 			// TODO: エラーロギング
 			return s.buildErrorRedirect(validatedRedirectURI, "server_error", "認可コード情報の生成に失敗しました", req.State, false), nil

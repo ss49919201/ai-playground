@@ -66,6 +66,7 @@ type IssueTokenRequest struct {
 	Password     string // GrantType: "password"
 	RefreshToken string // GrantType: "refresh_token"
 	Scope        string // オプション: 要求するスコープ (スペース区切り)
+	CodeVerifier string // GrantType: "authorization_code" (PKCE, RFC 7636)
 }
 
 // IssueTokenResponse はトークン発行成功時のレスポンスパラメータです。
@@ -131,7 +132,7 @@ func (s *TokenService) IssueToken(ctx context.Context, req IssueTokenRequest) (I
 	switch grantType {
 	case domain.GrantTypeAuthorizationCode:
 		// 認可コードの検証
-		authCode, err := s.validateAuthorizationCode(ctx, req.Code, client.ID, req.RedirectURI, now)
+		authCode, err := s.validateAuthorizationCode(ctx, req.Code, client.ID, req.RedirectURI, req.CodeVerifier, now)
 		if err != nil {
 			return IssueTokenResponse{}, err // validateAuthorizationCode が OAuthError を返す
 		}
@@ -390,7 +391,7 @@ func (s *TokenService) authenticateClient(ctx context.Context, clientID domain.C
 }
 
 // validateAuthorizationCode は認可コードを検証します。
-func (s *TokenService) validateAuthorizationCode(ctx context.Context, codeValue string, clientID domain.ClientID, redirectURI string, now time.Time) (domain.AuthorizationCode, error) {
+func (s *TokenService) validateAuthorizationCode(ctx context.Context, codeValue string, clientID domain.ClientID, redirectURI, codeVerifier string, now time.Time) (domain.AuthorizationCode, error) {
 	if codeValue == "" {
 		return domain.AuthorizationCode{}, NewOAuthError("invalid_grant", "認可コードが提供されていません")
 	}
@@ -424,12 +425,13 @@ func (s *TokenService) validateAuthorizationCode(ctx context.Context, codeValue 
 	}
 	// 注意: トークンリクエストで redirect_uri が省略可能か、省略された場合にどうするかは仕様による
 
-	// TODO: PKCE コードベリファイアの検証 (必要な場合)
-	// if authCode.CodeChallenge != "" {
-	// 	if !authCode.ValidatePKCE(codeVerifier) { // codeVerifier はリクエストから取得
-	// 		return domain.AuthorizationCode{}, NewOAuthError("invalid_grant", "PKCEコードベリファイアが無効です")
-	// 	}
-	// }
+	// PKCE コードベリファイアの検証 (RFC 7636 Section 4.6)
+	if !authCode.VerifyPKCE(codeVerifier) {
+		if authCode.UsesPKCE() && codeVerifier == "" {
+			return domain.AuthorizationCode{}, NewOAuthError("invalid_grant", "PKCEコードベリファイア (code_verifier) が必要です")
+		}
+		return domain.AuthorizationCode{}, NewOAuthError("invalid_grant", "PKCEコードベリファイアが無効です")
+	}
 
 	return authCode, nil
 }
