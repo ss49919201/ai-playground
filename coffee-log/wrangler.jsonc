@@ -1,0 +1,13 @@
+{
+  "name": "coffee-log",
+  "main": "./build/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "build": {
+    "command": "npm run build"
+  },
+  // ALLOWED_EMAIL などの値は公開リポジトリに置かないため、
+  // 本番は `wrangler secret put`、開発は .dev.vars で設定する（README 参照）。
+  "observability": {
+    "enabled": true
+  }
+}
