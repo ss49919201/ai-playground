@@ -1,0 +1,3 @@
+# ローカル開発用。.dev.vars にコピーして使う。
+# DEV_EMAIL を設定すると Cloudflare Access の検証を省き、localhost からのアクセスをこのメールで扱う。
+DEV_EMAIL=dev@example.com
